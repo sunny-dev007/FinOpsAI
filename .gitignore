@@ -8,7 +8,7 @@ __pycache__/
 response-dir/
 *.DS_Store
 # Added by code-review-graph
-.code-review-graph/
+# .code-review-graph/
 
 # understand-anything
 .understand-anything/intermediate/
