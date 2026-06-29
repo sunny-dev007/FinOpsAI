@@ -1,0 +1,630 @@
+{% extends "base.html" %}
+{% block title %}Metrics Explorer — Azure FinOps Scanner{% endblock %}
+
+{% block head_extra %}
+<style>
+/* ── Collapsible sections ── */
+.collapsible { overflow: hidden; transition: max-height .35s ease; }
+.collapsible.collapsed { max-height: 0 !important; }
+
+/* ── Chevron ── */
+.chev { transition: transform .25s ease; display: inline-block; }
+.chev.open { transform: rotate(90deg); }
+
+/* ── Metric card ── */
+.mcard {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  padding: 16px;
+  transition: border-color .2s;
+}
+.mcard:hover { border-color: rgba(99,102,241,.5); }
+
+/* ── Spark bar ── */
+.sbar { height:5px; background:#1e293b; border-radius:3px; overflow:hidden; margin:10px 0 6px; }
+.sfill { height:100%; border-radius:3px; transition: width .5s ease; }
+
+/* ── Window tabs ── */
+.wtab {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all .15s;
+  background: transparent;
+}
+.wtab.on { background: rgba(99,102,241,.15); border-color: rgba(99,102,241,.5); color: #a5b4fc; }
+.wtab:hover { color: #fff; }
+
+/* ── Type badge colours (all pre-defined, no dynamic Tailwind) ── */
+.badge-web     { background:rgba(59,130,246,.15);  color:#93c5fd; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-sql     { background:rgba(139,92,246,.15);  color:#c4b5fd; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-storage { background:rgba(16,185,129,.15);  color:#6ee7b7; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-kv      { background:rgba(239,68,68,.15);   color:#fca5a5; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-cog     { background:rgba(6,182,212,.15);   color:#67e8f9; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-ai      { background:rgba(245,158,11,.15);  color:#fcd34d; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-search  { background:rgba(244,114,182,.15); color:#f9a8d4; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-ml      { background:rgba(251,146,60,.15);  color:#fdba74; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+.badge-default { background:rgba(100,116,139,.15); color:#94a3b8; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; }
+
+/* ── Stat chips ── */
+.chip { background:#1e293b; border:1px solid #334155; border-radius:8px; padding:3px 8px; font-size:11px; }
+.chip-label { color:#64748b; }
+.chip-val   { color:#e2e8f0; font-weight:600; }
+
+/* ── Trend colours ── */
+.trend-up   { color: #f87171; }
+.trend-down { color: #34d399; }
+.trend-flat { color: #64748b; }
+
+/* ── Value colour ── */
+.vc-good    { color: #34d399; }
+.vc-warn    { color: #fbbf24; }
+.vc-bad     { color: #f87171; }
+.vc-neutral { color: #f1f5f9; }
+
+/* ── Shimmer loading ── */
+@keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+.sk { background: linear-gradient(90deg,#1e293b 25%,#334155 50%,#1e293b 75%);
+      background-size:200% 100%; animation:shimmer 1.4s infinite; border-radius:6px; }
+
+/* ── RG header ── */
+.rg-header {
+  display: flex; align-items: center; gap: 14px;
+  padding: 18px 20px; cursor: pointer; user-select: none;
+  background: #0f172a; border-bottom: 1px solid #1e293b;
+  transition: background .15s;
+}
+.rg-header:hover { background: #1e293b; }
+
+/* ── Resource header ── */
+.res-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; cursor: pointer; user-select: none;
+  background: rgba(15,23,42,.5); border-radius: 10px;
+  transition: background .15s;
+}
+.res-header:hover { background: rgba(30,41,59,.8); }
+
+/* ── KPI strip ── */
+.kpi-card { background:#0f172a; border:1px solid #1e293b; border-radius:14px; padding:18px 20px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+
+  <!-- ── Header ── -->
+  <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:28px;">
+    <div>
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:6px;">
+        <div style="width:40px;height:40px;border-radius:12px;background:rgba(99,102,241,.15);
+                    border:1px solid rgba(99,102,241,.3);display:flex;align-items:center;justify-content:center;">
+          <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="#818cf8" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M16 8v8m-4-5v5m-4-2v2M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 style="font-size:22px;font-weight:700;color:#f1f5f9;margin:0;">Metrics Explorer</h1>
+          <p style="font-size:13px;color:#64748b;margin:2px 0 0;">
+            Azure Monitor · utilisation data · 7d / 30d / 60d rolling windows
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <!-- Window selector -->
+      <div style="display:flex;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:4px;gap:4px;" id="wsel">
+        <button class="wtab on" onclick="setWin(7,this)">7 days</button>
+        <button class="wtab"    onclick="setWin(30,this)">30 days</button>
+        <button class="wtab"    onclick="setWin(60,this)">60 days</button>
+      </div>
+      <button onclick="toggleAll(true)"
+        style="background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.3);color:#a5b4fc;
+               border-radius:10px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;">
+        Expand All
+      </button>
+      <button onclick="toggleAll(false)"
+        style="background:#1e293b;border:1px solid #334155;color:#94a3b8;
+               border-radius:10px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;">
+        Collapse All
+      </button>
+      <a href="/subscriptions"
+        style="background:#4f46e5;color:#fff;border-radius:10px;padding:9px 16px;
+               font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+        ↺ New Scan
+      </a>
+    </div>
+  </div>
+
+  <!-- ── KPI strip ── -->
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;" id="kpi">
+    <div class="kpi-card sk" style="height:72px;"></div>
+    <div class="kpi-card sk" style="height:72px;"></div>
+    <div class="kpi-card sk" style="height:72px;"></div>
+    <div class="kpi-card sk" style="height:72px;"></div>
+  </div>
+
+  <!-- ── Search + type filter ── -->
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+    <div style="position:relative;flex:1;min-width:240px;">
+      <svg style="position:absolute;left:11px;top:11px;color:#64748b;" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <input id="srch" type="text" placeholder="Search resource group or resource name…"
+        oninput="doFilter()"
+        style="width:100%;background:#0f172a;border:1px solid #334155;border-radius:10px;
+               padding:9px 12px 9px 34px;font-size:13px;color:#e2e8f0;outline:none;box-sizing:border-box;"
+        onfocus="this.style.borderColor='#6366f1'" onblur="this.style.borderColor='#334155'"/>
+    </div>
+    <select id="ftype" onchange="doFilter()"
+      style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 12px;
+             font-size:13px;color:#94a3b8;outline:none;">
+      <option value="">All Resource Types</option>
+    </select>
+    <span id="rcnt" style="font-size:12px;color:#475569;"></span>
+  </div>
+
+  <!-- ── Main tree ── -->
+  <div id="root" style="display:flex;flex-direction:column;gap:12px;">
+    <!-- Skeleton loaders -->
+    <div class="kpi-card sk" style="height:64px;"></div>
+    <div class="kpi-card sk" style="height:64px;"></div>
+    <div class="kpi-card sk" style="height:64px;"></div>
+  </div>
+
+  <!-- ── Empty state ── -->
+  <div id="empty" style="display:none;text-align:center;padding:80px 20px;">
+    <div style="width:64px;height:64px;border-radius:16px;background:#1e293b;border:1px solid #334155;
+                display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+      <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#475569" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M16 8v8m-4-5v5m-4-2v2M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+      </svg>
+    </div>
+    <p style="color:#f1f5f9;font-size:18px;font-weight:600;margin:0 0 8px;">No metrics data found</p>
+    <p style="color:#64748b;font-size:14px;margin:0 0 24px;">
+      Run a scan with the Metrics step enabled to collect Azure Monitor data.
+    </p>
+    <a href="/subscriptions"
+      style="background:#4f46e5;color:#fff;border-radius:10px;padding:10px 24px;
+             font-size:14px;font-weight:600;text-decoration:none;">
+      Start a Scan
+    </a>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* ══════════════════════════════════════════════════════════════════════════════
+   State
+══════════════════════════════════════════════════════════════════════════════ */
+let WIN = 7;
+let DATA = null;
+let openRGs  = new Set();   // RG indices that are open
+let openRes  = new Set();   // resource IDs that are open
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Value formatters
+══════════════════════════════════════════════════════════════════════════════ */
+function fv(val, unit) {
+  if (val === null || val === undefined) return '—';
+  const u = (unit || '').toLowerCase();
+  if (u.includes('byte')) {
+    if (val >= 1073741824) return (val/1073741824).toFixed(2)+' GB';
+    if (val >= 1048576)    return (val/1048576).toFixed(2)+' MB';
+    if (val >= 1024)       return (val/1024).toFixed(1)+' KB';
+    return val.toFixed(0)+' B';
+  }
+  if (u.includes('percent') || u==='%')  return val.toFixed(1)+'%';
+  if (u.includes('millisecond'))
+    return val>=1000 ? (val/1000).toFixed(2)+'s' : val.toFixed(1)+' ms';
+  if (u.includes('second') && !u.includes('per'))
+    return val>=60 ? (val/60).toFixed(1)+' m' : val.toFixed(2)+' s';
+  if (u.includes('countpersecond'))      return val.toFixed(2)+'/s';
+  if (u.includes('count'))
+    return val>=1e6 ? (val/1e6).toFixed(1)+'M' : val>=1000 ? (val/1000).toFixed(1)+'K' : val.toFixed(0);
+  return val >= 1e6 ? (val/1e6).toFixed(1)+'M'
+       : val >= 1000 ? (val/1000).toFixed(1)+'K'
+       : val % 1 === 0 ? val.toFixed(0) : val.toFixed(3);
+}
+
+function vcls(val, unit) {
+  if (val===null||val===undefined) return 'vc-neutral';
+  const u=(unit||'').toLowerCase();
+  if (u.includes('availability')||u.includes('success'))
+    return val>=99?'vc-good':val>=95?'vc-warn':'vc-bad';
+  if (u.includes('percent'))
+    return val>80?'vc-bad':val>50?'vc-warn':'vc-good';
+  if (u.includes('error')||u.includes('fail'))
+    return val>0?'vc-bad':'vc-good';
+  return 'vc-neutral';
+}
+
+function scls(val, unit) {
+  const u=(unit||'').toLowerCase();
+  if (u.includes('availability')||u.includes('success'))
+    return val>=99?'#10b981':val>=95?'#f59e0b':'#ef4444';
+  if (u.includes('percent'))
+    return val>80?'#ef4444':val>50?'#f59e0b':'#10b981';
+  if (u.includes('error')||u.includes('fail'))
+    return val>0?'#ef4444':'#10b981';
+  return '#6366f1';
+}
+
+function trend(m) {
+  const w7  = m.windows.find(w=>w.days===7);
+  const w60 = m.windows.find(w=>w.days===60);
+  if (!w7?.avg||!w60?.avg) return '→';
+  const d=(w7.avg-w60.avg)/(w60.avg||1);
+  if (d>0.05) return '↑'; if (d<-0.05) return '↓'; return '→';
+}
+
+function trendCls(t) {
+  return t==='↑'?'trend-up':t==='↓'?'trend-down':'trend-flat';
+}
+
+function shortType(t) {
+  if (!t) return '';
+  const p = t.split('/');
+  return p.slice(-2).join('/');
+}
+
+function badgeCls(t) {
+  const p=(t||'').toLowerCase();
+  if (p.includes('/sites')||p.includes('serverfarm')) return 'badge-web';
+  if (p.includes('sql'))           return 'badge-sql';
+  if (p.includes('storage'))       return 'badge-storage';
+  if (p.includes('keyvault'))      return 'badge-kv';
+  if (p.includes('cognitive'))     return 'badge-cog';
+  if (p.includes('insights'))      return 'badge-ai';
+  if (p.includes('search'))        return 'badge-search';
+  if (p.includes('machinelearning'))return 'badge-ml';
+  return 'badge-default';
+}
+
+function typeEmoji(t) {
+  const p=(t||'').toLowerCase();
+  if (p.includes('/sites'))        return '🌐';
+  if (p.includes('serverfarm'))    return '⚡';
+  if (p.includes('sql'))           return '🗄️';
+  if (p.includes('storage'))       return '💾';
+  if (p.includes('keyvault'))      return '🔑';
+  if (p.includes('cognitive'))     return '🧠';
+  if (p.includes('search'))        return '🔍';
+  if (p.includes('machinelearning'))return '🤖';
+  if (p.includes('components'))    return '📊';
+  if (p.includes('operationalinsights')) return '📋';
+  return '📦';
+}
+
+function x(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Metric card HTML
+══════════════════════════════════════════════════════════════════════════════ */
+function metricCard(m) {
+  const w = m.windows.find(ww=>ww.days===WIN) || m.windows[0];
+  if (!w) return '';
+
+  const maxAvg = Math.max(...m.windows.map(ww=>ww.avg||0));
+  const pct = maxAvg>0 ? Math.min(100, ((w.avg||0)/maxAvg)*100) : 0;
+  const t   = trend(m);
+  const vc  = vcls(w.avg, m.unit);
+  const sc  = scls(w.avg, m.unit);
+
+  // Window comparison row
+  const winRow = [7,30,60].map(d=>{
+    const wd = m.windows.find(ww=>ww.days===d);
+    if (!wd) return `<div style="text-align:center"><div style="font-size:12px;color:#334155">—</div><div style="font-size:10px;color:#475569">${d}d</div></div>`;
+    const color = vcls(wd.avg, m.unit);
+    const colorMap = {'vc-good':'#34d399','vc-warn':'#fbbf24','vc-bad':'#f87171','vc-neutral':'#e2e8f0'};
+    const col = colorMap[color]||'#e2e8f0';
+    return `<div style="text-align:center">
+      <div style="font-size:12px;font-weight:700;color:${col};font-family:'JetBrains Mono',monospace">${fv(wd.avg,m.unit)}</div>
+      <div style="font-size:10px;color:#475569">${d}d avg</div>
+    </div>`;
+  }).join('<div style="width:1px;background:#1e293b;align-self:stretch"></div>');
+
+  return `
+  <div class="mcard">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px;">
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:12px;font-weight:600;color:#e2e8f0;line-height:1.3;word-break:break-word;"
+             title="${x(m.metric_name)}">${x(m.metric_name)}</div>
+        <div style="font-size:11px;color:#475569;margin-top:2px;">${x(m.unit||'')}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        <span class="${trendCls(t)}" style="font-size:13px;font-weight:700;">${t}</span>
+        <span style="font-size:11px;color:#475569;">${w.data_points||0}pts</span>
+      </div>
+    </div>
+
+    <div class="${vc}" style="font-size:26px;font-weight:700;font-family:'JetBrains Mono',monospace;line-height:1;">${fv(w.avg,m.unit)}</div>
+    <div style="font-size:11px;color:#475569;margin-top:3px;">avg · ${WIN}d window</div>
+
+    <div class="sbar"><div class="sfill" style="width:${pct.toFixed(1)}%;background:${sc};"></div></div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+      ${w.p95!==null&&w.p95!==undefined?`<span class="chip"><span class="chip-label">p95 </span><span class="chip-val">${fv(w.p95,m.unit)}</span></span>`:''}
+      ${w.max!==null&&w.max!==undefined?`<span class="chip"><span class="chip-label">max </span><span class="chip-val">${fv(w.max,m.unit)}</span></span>`:''}
+      ${w.min!==null&&w.min!==undefined?`<span class="chip"><span class="chip-label">min </span><span class="chip-val">${fv(w.min,m.unit)}</span></span>`:''}
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;padding-top:10px;border-top:1px solid #1e293b;">
+      ${winRow}
+    </div>
+  </div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Resource accordion HTML
+══════════════════════════════════════════════════════════════════════════════ */
+function resourceHTML(res, rgIdx, resIdx) {
+  const id    = `r-${rgIdx}-${resIdx}`;
+  const isOpen= openRes.has(id);
+  const cards = res.metrics.map(metricCard).join('');
+  const hasData = res.metrics.length > 0;
+
+  return `
+  <div style="border:1px solid #1e293b;border-radius:10px;overflow:hidden;background:#0a0f1a;"
+       class="res-row" data-name="${x((res.name||'').toLowerCase())}"
+       data-type="${x((res.resource_type||'').toLowerCase())}">
+
+    <div class="res-header" onclick="toggleRes('${id}')">
+      <span style="font-size:18px;">${typeEmoji(res.resource_type)}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:14px;font-weight:600;color:#f1f5f9;">${x(res.name)}</span>
+          <span class="${badgeCls(res.resource_type)}">${x(shortType(res.resource_type))}</span>
+        </div>
+        ${res.location?`<div style="font-size:11px;color:#475569;margin-top:2px;">📍 ${x(res.location)}</div>`:''}
+      </div>
+      <span style="background:${hasData?'rgba(99,102,241,.1)':'#1e293b'};
+                   border:1px solid ${hasData?'rgba(99,102,241,.3)':'#334155'};
+                   color:${hasData?'#a5b4fc':'#475569'};
+                   border-radius:8px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap;">
+        ${hasData ? res.metrics_count+' metric'+(res.metrics_count!==1?'s':'') : 'no data'}
+      </span>
+      <span class="chev ${isOpen?'open':''}" style="font-size:14px;color:#64748b;">▶</span>
+    </div>
+
+    <div class="collapsible ${isOpen?'':'collapsed'}" id="${id}"
+         style="${isOpen?'max-height:9999px;':'max-height:0;'}">
+      <div style="padding:12px 14px 14px;">
+        ${hasData
+          ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;">${cards}</div>`
+          : `<p style="font-size:12px;color:#475569;font-style:italic;margin:4px 0 0;">
+               No metric data collected. The resource may be inactive or not emit the monitored metric types.
+             </p>`
+        }
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Resource Group accordion HTML
+══════════════════════════════════════════════════════════════════════════════ */
+function rgHTML(rg, rgIdx) {
+  const id     = `rg-${rgIdx}`;
+  const isOpen = openRGs.has(rgIdx);
+  const withData = rg.resources.filter(r=>r.metrics_count>0).length;
+  const resources = rg.resources.map((r,ri)=>resourceHTML(r,rgIdx,ri)).join('');
+
+  return `
+  <div style="background:#0f172a;border:1px solid #1e293b;border-radius:16px;overflow:hidden;"
+       class="rg-row" data-rgname="${x((rg.name||'').toLowerCase())}">
+
+    <div class="rg-header" onclick="toggleRG(${rgIdx}, '${id}')">
+      <div style="width:40px;height:40px;border-radius:12px;flex-shrink:0;
+                  background:linear-gradient(135deg,rgba(99,102,241,.2),rgba(139,92,246,.2));
+                  border:1px solid rgba(99,102,241,.25);display:flex;align-items:center;justify-content:center;">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#818cf8" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+        </svg>
+      </div>
+
+      <div style="flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:16px;font-weight:700;color:#f1f5f9;">${x(rg.name)}</span>
+          ${rg.subscription_name
+            ? `<span style="font-size:11px;background:#1e293b;border:1px solid #334155;
+                            color:#94a3b8;border-radius:6px;padding:2px 8px;">${x(rg.subscription_name)}</span>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;margin-top:4px;flex-wrap:wrap;">
+          ${rg.location?`<span style="font-size:12px;color:#64748b;">📍 ${x(rg.location)}</span>`:''}
+          <span style="font-size:12px;color:#64748b;">${rg.resources_count} resource${rg.resources_count!==1?'s':''}</span>
+          <span style="font-size:12px;color:#64748b;">${rg.metrics_count} metric series</span>
+        </div>
+      </div>
+
+      <span style="background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.25);
+                   color:#a5b4fc;border-radius:20px;padding:4px 12px;
+                   font-size:12px;font-weight:600;white-space:nowrap;flex-shrink:0;">
+        ${withData} / ${rg.resources_count} monitored
+      </span>
+
+      <span class="chev ${isOpen?'open':''}" id="${id}-chev"
+            style="font-size:16px;color:#64748b;flex-shrink:0;">▶</span>
+    </div>
+
+    <div class="collapsible ${isOpen?'':'collapsed'}" id="${id}-body"
+         style="${isOpen?'max-height:99999px;':'max-height:0;'}">
+      <div style="padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px;">
+        ${resources}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Toggle functions
+══════════════════════════════════════════════════════════════════════════════ */
+function toggleRG(idx, id) {
+  const body = document.getElementById(id+'-body');
+  const chev = document.getElementById(id+'-chev');
+  if (!body) return;
+  const opening = body.classList.contains('collapsed');
+  body.classList.toggle('collapsed', !opening);
+  body.style.maxHeight = opening ? '99999px' : '0';
+  chev?.classList.toggle('open', opening);
+  opening ? openRGs.add(idx) : openRGs.delete(idx);
+}
+
+function toggleRes(id) {
+  const body = document.getElementById(id);
+  if (!body) return;
+  const chev = body.parentElement.querySelector('.chev');
+  const opening = body.classList.contains('collapsed');
+  body.classList.toggle('collapsed', !opening);
+  body.style.maxHeight = opening ? '9999px' : '0';
+  chev?.classList.toggle('open', opening);
+  opening ? openRes.add(id) : openRes.delete(id);
+}
+
+function toggleAll(open) {
+  if (!DATA) return;
+  if (open) {
+    DATA.resource_groups.forEach((_,i) => { openRGs.add(i); });
+    DATA.resource_groups.forEach((rg,rgIdx) => {
+      rg.resources.forEach((_,resIdx) => { openRes.add(`r-${rgIdx}-${resIdx}`); });
+    });
+  } else {
+    openRGs.clear(); openRes.clear();
+  }
+  renderTree();
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Window selector
+══════════════════════════════════════════════════════════════════════════════ */
+function setWin(days, btn) {
+  WIN = days;
+  document.querySelectorAll('.wtab').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  if (DATA) renderTree();
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Search / filter
+══════════════════════════════════════════════════════════════════════════════ */
+function doFilter() {
+  const q  = (document.getElementById('srch').value||'').toLowerCase().trim();
+  const ft = (document.getElementById('ftype').value||'').toLowerCase();
+  let vis = 0;
+  document.querySelectorAll('.rg-row').forEach(rgEl => {
+    const rn = rgEl.dataset.rgname||'';
+    let rgVis = false;
+    rgEl.querySelectorAll('.res-row').forEach(resEl => {
+      const rname = resEl.dataset.name||'';
+      const rtype = resEl.dataset.type||'';
+      const show = (!q || rn.includes(q) || rname.includes(q)) && (!ft || rtype.includes(ft));
+      resEl.style.display = show ? '' : 'none';
+      if (show) rgVis = true;
+    });
+    rgEl.style.display = rgVis ? '' : 'none';
+    if (rgVis) vis++;
+  });
+  document.getElementById('rcnt').textContent =
+    `${vis} resource group${vis!==1?'s':''} shown`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   KPI strip
+══════════════════════════════════════════════════════════════════════════════ */
+function renderKPIs(s) {
+  const items = [
+    { val: s.rg_count,        lbl: 'Resource Groups',     color: '#818cf8' },
+    { val: s.resource_count,  lbl: 'Resources Monitored', color: '#a78bfa' },
+    { val: s.metric_types,    lbl: 'Metric Types',        color: '#38bdf8' },
+    { val: s.total_rows,      lbl: 'Total Data Series',   color: '#34d399' },
+  ];
+  document.getElementById('kpi').innerHTML = items.map(k=>`
+    <div class="kpi-card">
+      <div style="font-size:28px;font-weight:700;color:${k.color};
+                  font-family:'JetBrains Mono',monospace;line-height:1;">${k.val.toLocaleString()}</div>
+      <div style="font-size:12px;color:#64748b;margin-top:4px;">${k.lbl}</div>
+    </div>`).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Type filter populate
+══════════════════════════════════════════════════════════════════════════════ */
+function populateTypes() {
+  const types = new Set();
+  DATA.resource_groups.forEach(rg=>rg.resources.forEach(r=>{if(r.resource_type)types.add(r.resource_type);}));
+  const sel = document.getElementById('ftype');
+  [...types].sort().forEach(t=>{
+    const o=document.createElement('option'); o.value=t; o.textContent=shortType(t); sel.appendChild(o);
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Main render
+══════════════════════════════════════════════════════════════════════════════ */
+function renderTree() {
+  const root = document.getElementById('root');
+  if (!DATA || !DATA.resource_groups.length) {
+    root.innerHTML = '';
+    document.getElementById('empty').style.display = 'block';
+    return;
+  }
+  root.innerHTML = DATA.resource_groups.map((rg, i) => rgHTML(rg, i)).join('');
+  document.getElementById('rcnt').textContent =
+    `${DATA.resource_groups.length} resource group${DATA.resource_groups.length!==1?'s':''}`;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   Bootstrap
+══════════════════════════════════════════════════════════════════════════════ */
+(async function boot() {
+  try {
+    const res = await fetch('/api/data/metrics-tree');
+    if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + await res.text());
+    DATA = await res.json();
+
+    if (!DATA.resource_groups || !DATA.resource_groups.length) {
+      document.getElementById('root').innerHTML = '';
+      document.getElementById('empty').style.display = 'block';
+      document.getElementById('kpi').innerHTML =
+        '<div class="kpi-card" style="grid-column:span 4;text-align:center;color:#475569;">No scan data found</div>';
+      return;
+    }
+
+    renderKPIs(DATA.summary);
+    populateTypes();
+
+    // Auto-open the first resource group AND the first resource in it
+    openRGs.add(0);
+    if (DATA.resource_groups[0]?.resources?.length) {
+      openRes.add('r-0-0');
+    }
+
+    renderTree();
+
+  } catch (err) {
+    console.error('Metrics load error:', err);
+    document.getElementById('root').innerHTML = `
+      <div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);
+                  border-radius:14px;padding:24px;text-align:center;">
+        <p style="color:#f87171;font-weight:600;font-size:15px;margin:0 0 6px;">Failed to load metrics</p>
+        <p style="color:#fca5a5;font-size:13px;margin:0;">${err.message}</p>
+        <button onclick="location.reload()"
+          style="margin-top:14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;
+                 padding:8px 20px;font-size:13px;font-weight:600;cursor:pointer;">
+          Retry
+        </button>
+      </div>`;
+  }
+})();
+</script>
+{% endblock %}

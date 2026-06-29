@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}Select Subscriptions — Azure FinOps Scanner{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-12">
+
+  <div class="mb-8">
+    <div class="flex items-center gap-3 mb-3">
+      <div class="w-8 h-8 rounded-full bg-azure-500/10 border border-azure-500/30 flex items-center justify-center text-azure-400 text-sm font-bold">2</div>
+      <div>
+        <h1 class="text-2xl font-bold text-white">Select Subscriptions</h1>
+        <p class="text-slate-400 text-sm">Choose which subscriptions to include in the scan</p>
+      </div>
+    </div>
+    <!-- Progress steps -->
+    <div class="flex items-center gap-2 mt-4">
+      {% for step, label in [('1','Sign In'),('2','Select'),('3','Scan'),('4','Dashboard')] %}
+      <div class="flex items-center gap-2 {% if not loop.last %}flex-1{% endif %}">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold
+                      {% if step == '2' %}bg-azure-500 text-white{% elif step == '1' %}bg-emerald-500 text-white{% else %}bg-slate-800 border border-slate-700 text-slate-500{% endif %}">
+            {% if step == '1' %}✓{% else %}{{ step }}{% endif %}
+          </div>
+          <span class="text-xs {% if step == '2' %}text-white font-medium{% elif step == '1' %}text-emerald-400{% else %}text-slate-500{% endif %}">{{ label }}</span>
+        </div>
+        {% if not loop.last %}
+        <div class="flex-1 h-px {% if step == '1' %}bg-emerald-500/40{% else %}bg-slate-700{% endif %}"></div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 mb-6 flex items-start gap-3">
+    <svg class="w-5 h-5 text-rose-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    </svg>
+    <p class="text-rose-400 text-sm">{{ error }}</p>
+  </div>
+  {% endif %}
+
+  <!-- Account info banner -->
+  <div class="bg-slate-800/40 border border-slate-700 rounded-2xl p-5 mb-6">
+    <div class="flex items-start justify-between flex-wrap gap-4">
+      <div>
+        <p class="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Signed in as</p>
+        <p class="text-white font-semibold">{{ auth.user }}</p>
+        <p class="text-xs text-slate-500 mono mt-0.5">Tenant: {{ auth.tenant_id }}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded-full text-xs font-medium">
+          {{ auth.subscriptions|length }} subscription(s) found
+        </span>
+        <a href="/" class="text-xs text-slate-400 hover:text-white transition-colors">Switch account</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Select/deselect all -->
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-sm font-medium text-slate-300">Available Subscriptions</h2>
+    <div class="flex gap-3">
+      <button onclick="toggleAll(true)" class="text-xs text-azure-400 hover:text-azure-300 transition-colors">Select all</button>
+      <span class="text-slate-600">·</span>
+      <button onclick="toggleAll(false)" class="text-xs text-slate-400 hover:text-slate-300 transition-colors">Deselect all</button>
+    </div>
+  </div>
+
+  <!-- Subscription cards -->
+  <div class="space-y-3" id="sub-list">
+    {% for sub in auth.subscriptions %}
+    <label class="flex items-start gap-4 bg-slate-900 border border-slate-800 hover:border-azure-500/30
+                  rounded-xl p-4 cursor-pointer transition-all group has-[:checked]:border-azure-500/50
+                  has-[:checked]:bg-azure-500/5">
+      <input type="checkbox" value="{{ sub.id }}" checked
+        class="mt-1 w-4 h-4 rounded border-slate-600 bg-slate-800 text-azure-500
+               focus:ring-azure-500 focus:ring-offset-slate-900 cursor-pointer sub-checkbox"/>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-start justify-between gap-2">
+          <p class="text-sm font-semibold text-white group-hover:text-azure-300 transition-colors">{{ sub.name }}</p>
+          <span class="flex-shrink-0 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20
+                       px-2 py-0.5 rounded-full text-xs font-medium">{{ sub.state }}</span>
+        </div>
+        <p class="text-xs mono text-slate-500 mt-1 truncate">{{ sub.id }}</p>
+        {% if sub.is_default %}
+        <span class="inline-block bg-azure-500/10 text-azure-400 border border-azure-500/20 px-2 py-0.5 rounded-full text-xs font-medium mt-2">Default</span>
+        {% endif %}
+      </div>
+    </label>
+    {% endfor %}
+  </div>
+
+  <!-- Steps to include -->
+  <div class="mt-8 bg-slate-900 border border-slate-800 rounded-2xl p-6">
+    <h3 class="text-sm font-semibold text-white mb-4">Scan Steps</h3>
+    <div class="grid grid-cols-2 gap-3">
+      {% for step_id, label, desc, icon in [
+        ('inventory', 'Resource Inventory', 'All resources via Resource Graph KQL', 'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z'),
+        ('metrics', 'Utilization Metrics', 'CPU, Memory, Network via Azure Monitor', 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'),
+        ('costs', 'Billing Costs', 'Actual billed costs from Cost Management', 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z'),
+        ('ai_export', 'Report Export', 'AI-ready Markdown/JSON + blob archive', 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'),
+      ] %}
+      <label class="flex items-start gap-3 bg-slate-800/50 border border-slate-700 hover:border-slate-600
+                    rounded-xl p-3 cursor-pointer transition-all has-[:checked]:border-azure-500/40
+                    has-[:checked]:bg-azure-500/5">
+        <input type="checkbox" value="{{ step_id }}" checked id="step-{{ step_id }}"
+          class="mt-0.5 w-4 h-4 rounded border-slate-600 bg-slate-800 text-azure-500
+                 focus:ring-azure-500 focus:ring-offset-slate-900 cursor-pointer step-checkbox"/>
+        <div>
+          <div class="flex items-center gap-2 mb-0.5">
+            <svg class="w-3.5 h-3.5 text-azure-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ icon }}"/>
+            </svg>
+            <p class="text-xs font-semibold text-white">{{ label }}</p>
+          </div>
+          <p class="text-xs text-slate-400">{{ desc }}</p>
+        </div>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Permission check result banner -->
+  <div id="perm-banner" class="hidden mt-4"></div>
+
+  <!-- Action -->
+  <div class="mt-6 flex items-center justify-between">
+    <a href="/" class="text-sm text-slate-400 hover:text-white transition-colors flex items-center gap-2">
+      <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+      </svg>
+      Back
+    </a>
+    <div class="flex items-center gap-3">
+      <button onclick="checkPermissions()" id="btn-check"
+        class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300
+               text-sm font-medium py-3 px-5 rounded-xl transition-all border border-slate-700">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+        </svg>
+        Check Permissions
+      </button>
+      <button onclick="startScan()"
+        class="flex items-center gap-2 bg-gradient-to-r from-azure-600 to-blue-600 hover:from-azure-500 hover:to-blue-500
+               text-white font-semibold py-3 px-8 rounded-xl transition-all shadow-lg hover:shadow-azure-500/20
+               disabled:opacity-50 disabled:cursor-not-allowed"
+        id="btn-start">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        Start Scan
+      </button>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleAll(state) {
+  document.querySelectorAll('.sub-checkbox').forEach(cb => cb.checked = state);
+}
+
+async function checkPermissions() {
+  const btn = document.getElementById('btn-check');
+  const banner = document.getElementById('perm-banner');
+  btn.disabled = true;
+  btn.innerHTML = `<svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+  </svg>Checking…`;
+
+  // First save current selection so the API checks the right subs
+  const selectedSubs = [...document.querySelectorAll('.sub-checkbox:checked')].map(cb => cb.value);
+  await fetch('/api/subscriptions/select', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({subscription_ids: selectedSubs}),
+  });
+
+  try {
+    const res = await fetch('/api/scan/permission-check');
+    const data = await res.json();
+
+    const accessible = data.accessible || [];
+    const denied     = data.denied || [];
+    const errors     = data.errors || [];
+
+    let html = '';
+    if (denied.length === 0 && errors.length === 0) {
+      html = `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 text-sm text-emerald-300">
+        ✓ <strong>All ${accessible.length} subscription(s) are accessible.</strong>
+        You have Resource Graph read access and are ready to scan.
+      </div>`;
+    } else {
+      let parts = [];
+      if (accessible.length) parts.push(`<span class="text-emerald-400">✓ ${accessible.length} accessible</span>`);
+      if (denied.length)     parts.push(`<span class="text-rose-400">✗ ${denied.length} permission denied</span>`);
+      if (errors.length)     parts.push(`<span class="text-amber-400">⚠ ${errors.length} error(s)</span>`);
+
+      html = `<div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-sm">
+        <p class="text-amber-300 font-semibold mb-2">⚠ Permission issues detected — ${parts.join(' · ')}</p>`;
+
+      if (denied.length) {
+        html += `<p class="text-amber-200 text-xs mb-1">Permission denied on:</p>
+          <ul class="list-disc list-inside text-xs text-rose-300 space-y-0.5 mb-2">
+            ${denied.map(id => `<li class="mono">${id}</li>`).join('')}
+          </ul>
+          <p class="text-amber-200 text-xs">Ensure the signed-in account has at least
+          <strong>Reader</strong> role on these subscriptions in Azure Portal
+          → Access Control (IAM).</p>`;
+      }
+      if (errors.length) {
+        html += `<p class="text-amber-200 text-xs mt-2">Errors: ${errors.map(e => e[1] || e).join('; ')}</p>`;
+      }
+      html += `</div>`;
+    }
+
+    banner.innerHTML = html;
+    banner.classList.remove('hidden');
+  } catch(e) {
+    banner.innerHTML = `<div class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 text-sm text-rose-300">
+      Failed to check permissions: ${e.message}
+    </div>`;
+    banner.classList.remove('hidden');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+      d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+  </svg>Check Permissions`;
+}
+
+async function startScan() {
+  const selectedSubs = [...document.querySelectorAll('.sub-checkbox:checked')].map(cb => cb.value);
+  const selectedSteps = [...document.querySelectorAll('.step-checkbox:checked')].map(cb => cb.value);
+
+  if (!selectedSubs.length) { alert('Select at least one subscription.'); return; }
+  if (!selectedSteps.length) { alert('Select at least one scan step.'); return; }
+
+  const btn = document.getElementById('btn-start');
+  btn.disabled = true;
+  btn.innerHTML = `<svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+  </svg>Starting…`;
+
+  // Save selection (must complete before scan start)
+  const selRes = await fetch('/api/subscriptions/select', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({subscription_ids: selectedSubs}),
+  });
+  if (!selRes.ok) {
+    const err = await selRes.json().catch(() => ({}));
+    alert('Failed to save subscription selection: ' + (err.detail || selRes.statusText));
+    btn.disabled = false;
+    btn.innerHTML = `Start Scan`;
+    return;
+  }
+
+  // Start scan (returns immediately — heavy Azure work runs in background)
+  const scanRes = await fetch('/api/scan/start', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({steps: selectedSteps}),
+  });
+  if (!scanRes.ok) {
+    const err = await scanRes.json().catch(() => ({}));
+    alert('Failed to start scan: ' + (err.detail || scanRes.statusText));
+    btn.disabled = false;
+    btn.innerHTML = `Start Scan`;
+    return;
+  }
+
+  window.location.href = '/scan';
+}
+</script>
+{% endblock %}

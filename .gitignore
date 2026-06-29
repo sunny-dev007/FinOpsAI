@@ -1,0 +1,17 @@
+.env
+deploy/config.env
+deploy/app-deploy.zip
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+response-dir/
+*.DS_Store
+# Added by code-review-graph
+.code-review-graph/
+
+# understand-anything
+.understand-anything/intermediate/
+.understand-anything/.trash-*
+.understand-anything/tmp/
+frontend/node_modules/

@@ -1,0 +1,72 @@
+# Azure SDKs
+azure-identity==1.17.1
+azure-mgmt-resource==23.1.1
+azure-mgmt-subscription==3.1.1
+azure-mgmt-monitor==6.0.2
+azure-mgmt-advisor==9.0.0
+azure-mgmt-costmanagement==4.0.1
+azure-mgmt-resourcegraph==8.0.0
+
+# Async HTTP
+aiohttp==3.9.5
+aiofiles==23.2.1
+
+# Database
+aioodbc==0.5.0
+pyodbc==5.1.0
+sqlalchemy[asyncio]==2.0.31
+alembic==1.13.2
+
+# Config & validation
+pydantic==2.10.6
+pydantic-settings==2.7.1
+python-dotenv==1.0.1
+
+# Retry / resilience
+tenacity==8.3.0
+
+# Logging & observability
+structlog==24.2.0
+rich==13.7.1
+
+# CLI
+click==8.1.7
+typer==0.12.3
+
+# Utilities
+python-dateutil==2.9.0
+pytz==2024.1
+tabulate==0.9.0
+
+# Web UI
+fastapi==0.138.0
+uvicorn[standard]==0.49.0
+jinja2==3.1.6
+httpx==0.28.1
+python-multipart==0.0.20
+
+# AI analysis (optional)
+openai==1.97.1
+anthropic>=0.49.0
+
+# FinOps chat report export (PDF / PPTX)
+python-pptx==1.0.2
+reportlab==4.2.5
+matplotlib==3.9.2
+
+# Azure Blob Storage (scan report archive)
+azure-storage-blob==12.19.0
+
+# ── Enterprise Agentic AI Layer (Phase 1+, opt-in via AGENTIC_ENABLED=true) ────
+# These are pure-Python or have lightweight wheels; safe to install even when
+# the agentic layer is disabled (modules are imported lazily inside handlers).
+qdrant-client==1.12.0      # vector store SDK
+tiktoken==0.8.0            # token counting for chunking + context compression
+fastembed==0.4.1           # offline CPU embedding fallback (BAAI/bge-small-en-v1.5)
+# Optional GitHub MCP adapter SDK (set GITHUB_TOKEN to enable):
+# PyGithub==2.5.0
+
+# Testing
+pytest==8.2.2
+pytest-asyncio==0.23.7
+pytest-mock==3.14.0

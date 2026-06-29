@@ -1,0 +1,346 @@
+{
+  "scan_id": "2026-06-29T18-58-29",
+  "generated_at": "2026-06-29 18:58:29 UTC",
+  "subscription_ids": [
+    "a06001b5-a47c-44ac-b403-8be695f05440",
+    "8d21dbfa-8554-4183-b7d3-58f9ba39339b"
+  ],
+  "signals_summary": {
+    "underutilised_compute": 0,
+    "idle_web_apps": 4,
+    "zero_transaction_storage": 0,
+    "high_memory_pressure": 0,
+    "no_metrics": 1,
+    "top_cost_drivers": 15,
+    "degraded_state": 18
+  },
+  "signals": {
+    "underutilised_compute": [],
+    "idle_web_apps": [
+      {
+        "resource_name": "devops-ai-poc",
+        "resource_group": "devops-ai-rg",
+        "location": "canadacentral",
+        "sku": "\u2014",
+        "est_cost_inr": null,
+        "recommendation": "Zero requests recorded in 30 days. Verify if this web app is still needed; consider stopping or deleting it."
+      },
+      {
+        "resource_name": "microuserdetails",
+        "resource_group": "micro_users",
+        "location": "centralus",
+        "sku": "\u2014",
+        "est_cost_inr": null,
+        "recommendation": "Zero requests recorded in 30 days. Verify if this web app is still needed; consider stopping or deleting it."
+      },
+      {
+        "resource_name": "nit-prototypeUpload",
+        "resource_group": "nit-func-res",
+        "location": "eastus2",
+        "sku": "\u2014",
+        "est_cost_inr": null,
+        "recommendation": "Zero requests recorded in 30 days. Verify if this web app is still needed; consider stopping or deleting it."
+      },
+      {
+        "resource_name": "smartdocsai-dev",
+        "resource_group": "nit-smartdocsdev-rg",
+        "location": "canadacentral",
+        "sku": "\u2014",
+        "est_cost_inr": null,
+        "recommendation": "Zero requests recorded in 30 days. Verify if this web app is still needed; consider stopping or deleting it."
+      }
+    ],
+    "zero_transaction_storage": [],
+    "high_memory_pressure": [],
+    "no_metrics": [
+      {
+        "resource_name": "document-ai-search7",
+        "resource_type": "microsoft.search/searchservices",
+        "resource_group": "workwithcopilot",
+        "provisioning_state": "succeeded",
+        "recommendation": "No telemetry collected. Resource may be stopped, misconfigured, or in a region with Monitor restrictions."
+      }
+    ],
+    "top_cost_drivers": [
+      {
+        "resource_name": "feappdb",
+        "resource_type": "microsoft.sql/servers",
+        "resource_group": "feappdb",
+        "total_inr": 375.036048,
+        "total_usd": 4.49145,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "asp-azure-finops-scanner",
+        "resource_type": "microsoft.web/serverfarms",
+        "resource_group": "rg-azure-finops-scanner",
+        "total_inr": 89.52929499999999,
+        "total_usd": 1.072207,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "azure_scanner",
+        "resource_type": "microsoft.sql/servers",
+        "resource_group": "rg-azure-finops-scanner",
+        "total_inr": 61.405877,
+        "total_usd": 0.7354,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "suchi-m5s861xi-eastus",
+        "resource_type": "microsoft.cognitiveservices/accounts",
+        "resource_group": "ai-service-az",
+        "total_inr": 11.687519,
+        "total_usd": 0.139969,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "azure_scanner",
+        "resource_type": "microsoft.sql/servers",
+        "resource_group": "feappdb",
+        "total_inr": 6.139074,
+        "total_usd": 0.073522,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "aiml-service",
+        "resource_type": "microsoft.machinelearningservices/workspaces",
+        "resource_group": "ai-ml-service",
+        "total_inr": 2.76893,
+        "total_usd": 0.033160999999999996,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "sunny-ai-services",
+        "resource_type": "microsoft.cognitiveservices/accounts",
+        "resource_group": "ai-ml-service",
+        "total_inr": 0.249584,
+        "total_usd": 0.002989,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "docstorage7",
+        "resource_type": "microsoft.storage/storageaccounts",
+        "resource_group": "workwithcopilot",
+        "total_inr": 0.129588,
+        "total_usd": 0.0015500000000000002,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "keycred",
+        "resource_type": "microsoft.keyvault/vaults",
+        "resource_group": "amit-clone-1",
+        "total_inr": 0.001748,
+        "total_usd": 2.1e-05,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "keycre8fcdce16327f827c",
+        "resource_type": "microsoft.keyvault/vaults",
+        "resource_group": "amitclone-99",
+        "total_inr": 0.0005,
+        "total_usd": 6e-06,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "keycred-140739",
+        "resource_type": "microsoft.keyvault/vaults",
+        "resource_group": "amit-clone-3",
+        "total_inr": 0.0005,
+        "total_usd": 6e-06,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "keycre2d0bfdddad970ab4",
+        "resource_type": "microsoft.keyvault/vaults",
+        "resource_group": "amit-env",
+        "total_inr": 0.0005,
+        "total_usd": 6e-06,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "keycred-698669",
+        "resource_type": "microsoft.keyvault/vaults",
+        "resource_group": "amit-clone-2",
+        "total_inr": 0.0005,
+        "total_usd": 6e-06,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "workwithcopilot",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "workwithcopilot",
+        "total_inr": 0.0,
+        "total_usd": 0.0,
+        "months": [
+          "2026-06"
+        ]
+      },
+      {
+        "resource_name": "azfinops-pg-south01",
+        "resource_type": "microsoft.dbforpostgresql/flexibleservers",
+        "resource_group": "rg-azure-finops-scanner",
+        "total_inr": 0.0,
+        "total_usd": 0.0,
+        "months": [
+          "2026-06"
+        ]
+      }
+    ],
+    "degraded_state": [
+      {
+        "resource_name": "azureapp-auto",
+        "resource_type": "microsoft.insights/actiongroups",
+        "resource_group": "azureapp-auto-alerts-e33da6-suchitroy3_gmail_com",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "Application Insights Smart Detection",
+        "resource_type": "microsoft.insights/actiongroups",
+        "resource_group": "workwithcopilot",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "Service Health issue in 'Pay-As-You-Go'",
+        "resource_type": "microsoft.insights/activitylogalerts",
+        "resource_group": "azureapp-auto-alerts-e33da6-suchitroy3_gmail_com",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "feappserver",
+        "resource_type": "microsoft.sql/servers",
+        "resource_group": "feappdb",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "FEAppDB",
+        "resource_type": "microsoft.sql/servers/databases",
+        "resource_group": "feappdb",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "master",
+        "resource_type": "microsoft.sql/servers/databases",
+        "resource_group": "feappdb",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "devops-ai-poc",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "devops-ai-rg",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "FEApp",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "feapp",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "microuserdetails",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "micro_users",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "nit-prototypeUpload",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "nit-func-res",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "smartdocsai-dev",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "nit-smartdocsdev-rg",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "azfinops-scanner-app",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "rg-azure-finops-scanner",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "workwithcopilot",
+        "resource_type": "microsoft.web/sites",
+        "resource_group": "workwithcopilot",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "amit-static-app-376638",
+        "resource_type": "microsoft.web/staticsites",
+        "resource_group": "amit-clone-1",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "amit-static-app-376638-698669",
+        "resource_type": "microsoft.web/staticsites",
+        "resource_group": "amit-clone-2",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "amit-static-app-376638-140739",
+        "resource_type": "microsoft.web/staticsites",
+        "resource_group": "amit-clone-3",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "amit-static-app-376638",
+        "resource_type": "microsoft.web/staticsites",
+        "resource_group": "amit-env",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      },
+      {
+        "resource_name": "amit-static-app-376638-698669-clone",
+        "resource_type": "microsoft.web/staticsites",
+        "resource_group": "amitclone-99",
+        "provisioning_state": "Not Reported",
+        "recommendation": "Verify this resource in the Azure portal. Failed or unreported provisioning states may indicate deployment issues or resources that can no longer be used but are still incurring charges."
+      }
+    ]
+  },
+  "blob_storage": null
+}
