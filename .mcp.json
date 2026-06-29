@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "code-review-graph": {
+      "command": "/Users/sunny.kushwaha/code-review-graph/.venv/bin/python3.12",
+      "args": [
+        "-m",
+        "code_review_graph",
+        "serve"
+      ],
+      "cwd": "/Users/sunny.kushwaha/projects/Personal/Azure-Scanner-Scripts",
+      "type": "stdio"
+    }
+  }
+}
