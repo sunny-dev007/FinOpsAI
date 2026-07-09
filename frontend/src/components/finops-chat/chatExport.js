@@ -58,3 +58,19 @@ export function triggerDownload(downloadUrl, filename) {
   link.click();
   link.remove();
 }
+
+export async function uploadToSharePoint(filename) {
+  const {
+    uploadReportToSharePoint,
+    connectSharePointSession,
+    fetchSharePointStatus,
+    ensureSharePointMsalReady,
+  } = await import("../../sharepoint/sharepointClient.js");
+
+  await ensureSharePointMsalReady();
+  const st = await fetchSharePointStatus();
+  if (!st.connected) {
+    await connectSharePointSession();
+  }
+  return uploadReportToSharePoint(filename);
+}

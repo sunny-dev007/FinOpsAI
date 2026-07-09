@@ -65,6 +65,17 @@ def empty_cli_login() -> dict:
     }
 
 
+def empty_sharepoint_auth() -> dict:
+    return {
+        "connected":   False,
+        "user":        None,
+        "email":       None,
+        "expires_at":  None,
+        "in_group":    None,
+        "warning":     None,
+    }
+
+
 @dataclass
 class BrowserSession:
     session_id: str
@@ -73,6 +84,7 @@ class BrowserSession:
     auth: dict = field(default_factory=empty_auth)
     scan: dict = field(default_factory=empty_scan)
     cli_login: dict = field(default_factory=empty_cli_login)
+    sharepoint_auth: dict = field(default_factory=empty_sharepoint_auth)
     sync_cred: Any = None
     async_cred: Any = None
 

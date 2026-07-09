@@ -1,0 +1,146 @@
+name: Deploy client dev
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/client-migration]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-client-dev
+  cancel-in-progress: true
+
+env:
+  AZURE_WEBAPP_NAME: finops0
+  RESOURCE_GROUP: AZET-RG-Hanover
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: client-dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run pytest
+        run: pytest tests/ -q
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build FinOps Chat frontend
+        run: cd frontend && npm ci && npm run build
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          resource-group-name: ${{ env.RESOURCE_GROUP }}
+          startup-command: "bash deploy/startup.sh"
+
+      - name: Apply App Settings
+        env:
+          SQL_PASSWORD: ${{ secrets.SQL_PASSWORD }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          QDRANT_URL: ${{ secrets.QDRANT_URL }}
+          QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BLOB_STORAGE_CONNECTION_STRING: ${{ secrets.BLOB_STORAGE_CONNECTION_STRING }}
+          AI_SEARCH_API_KEY: ${{ secrets.AI_SEARCH_API_KEY }}
+        run: |
+          az webapp config appsettings set \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$AZURE_WEBAPP_NAME" \
+            --settings \
+              SQL_SERVER="hive-inteldb.database.windows.net" \
+              SQL_USE_MANAGED_IDENTITY="false" \
+              SQL_USER="finops_app" \
+              SQL_PASSWORD="$SQL_PASSWORD" \
+              SQL_DATABASE="hive_docIntel_DB" \
+              SQL_SCHEMA="azscan" \
+              SQL_ENCRYPT="true" \
+              SQL_TRUST_SERVER_CERTIFICATE="false" \
+              AGENTIC_ENABLED="true" \
+              AGENTIC_AUTO_INGEST_AFTER_SCAN="true" \
+              KNOWLEDGE_AUTO_BUILD_AFTER_INGEST="true" \
+              QDRANT_ENABLED="true" \
+              QDRANT_URL="$QDRANT_URL" \
+              QDRANT_API_KEY="$QDRANT_API_KEY" \
+              QDRANT_COLLECTION="finops_scan_reports" \
+              QDRANT_VECTOR_SIZE="3072" \
+              QDRANT_DISTANCE="Cosine" \
+              EMBEDDINGS_PROVIDER="auto" \
+              EMBEDDINGS_MODEL="text-embedding-3-large" \
+              MCP_GATEWAY_ENABLED="true" \
+              MCP_ENABLED_ADAPTERS="filesystem,azure_sql,azure_cli" \
+              MCP_FILESYSTEM_ROOT="scan_exports" \
+              PLANNER_ENABLED="true" \
+              PLANNER_DEFAULT_PROVIDER="azure_openai" \
+              RETRIEVAL_ENABLED="true" \
+              RETRIEVAL_GENERATE_ANSWER_ENABLED="true" \
+              RECOMMENDATIONS_ENABLED="true" \
+              INTELLIGENCE_ENABLED="true" \
+              INTELLIGENCE_AUTO_CAPTURE_SNAPSHOT="true" \
+              AZURE_OPENAI_ENDPOINT="https://suchi-m5s861xi-eastus.cognitiveservices.azure.com/openai/deployments/gpt-4o-mini/chat/completions?api-version=2024-10-21" \
+              AZURE_OPENAI_API_VERSION="2024-10-21" \
+              AZURE_OPENAI_DEPLOYMENTS="gpt-4.1:GPT-4.1,gpt-4.1-mini:GPT-4.1 Mini,gpt-4o:GPT-4o,gpt-4o-mini:GPT-4o Mini" \
+              OPENAI_API_KEY="$OPENAI_API_KEY" \
+              OPENAI_API_MODEL="gpt-4o-mini" \
+              AI_SEARCH_ENABLED="false" \
+              BLOB_STORAGE_ENABLED="true" \
+              BLOB_STORAGE_ACCOUNT="finops0st" \
+              BLOB_STORAGE_CONTAINER="scan-reports" \
+              BLOB_STORAGE_PREFIX="reports" \
+              BLOB_STORAGE_CONNECTION_STRING="$BLOB_STORAGE_CONNECTION_STRING" \
+              WEBSITES_CONTAINER_START_TIME_LIMIT="900" \
+              SCM_DO_BUILD_DURING_DEPLOYMENT="true" \
+              ENABLE_ORYX_BUILD="true" \
+            --output none
+
+          if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
+            az webapp config appsettings set \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$AZURE_WEBAPP_NAME" \
+              --settings ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" \
+              --output none
+          fi
+
+      - name: Smoke tests
+        run: |
+          BASE="https://${AZURE_WEBAPP_NAME}.azurewebsites.net"
+          for i in $(seq 1 30); do
+            curl -sf "$BASE/api/health/live" >/dev/null && break
+            sleep 10
+          done
+          curl -sf "$BASE/" -o /dev/null
+          curl -sf "$BASE/static/finops-chat/finops-chat.js" -o /dev/null
+          curl -sf "$BASE/api/health/db" | grep -q '"status":"ok"'
+          curl -sf "$BASE/api/data/summary" | grep -q '"total_resources"'
+          HEALTH=$(curl -sf "$BASE/api/agentic/health")
+          echo "$HEALTH" | grep -qE '"agentic_enabled"[[:space:]]*:[[:space:]]*true'

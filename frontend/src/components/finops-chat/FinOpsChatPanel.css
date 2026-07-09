@@ -861,6 +861,96 @@
 .crg-export-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .crg-export-btn-pdf { background: #0ea5e9; color: #fff; }
 .crg-export-btn-pptx { background: #8b5cf6; color: #fff; }
+.crg-export-btn-sp { background: #107c41; color: #fff; }
+.crg-action-btn-sp { color: #6ee7b7; border-color: rgba(16, 124, 65, 0.45); }
+
+/* SharePoint connect (dashboard header) */
+.sp-connect {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 320px;
+}
+.sp-connect-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(16, 124, 65, 0.35);
+  background: rgba(16, 124, 65, 0.08);
+}
+.sp-connect-icon { color: #6ee7b7; display: flex; }
+.sp-connect-label {
+  font-size: 12px;
+  color: #e2e8f0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-connect-muted { color: #94a3b8; }
+.sp-connect-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #64748b;
+  flex-shrink: 0;
+}
+.sp-connect-dot-on { background: #34d399; }
+.sp-connect-btn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #107c41;
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sp-connect-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.sp-connect-btn-ghost {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+.sp-connect-hint {
+  font-size: 10px;
+  margin: 4px 0 0;
+  text-align: right;
+  max-width: 320px;
+  line-height: 1.35;
+  color: #94a3b8;
+}
+.sp-connect-hint strong { color: #cbd5e1; font-weight: 600; }
+.sp-connect-loading { padding: 6px 10px; }
+.sp-connect-off .sp-connect-inner-muted {
+  border-color: rgba(100, 116, 139, 0.35);
+  background: rgba(30, 41, 59, 0.5);
+}
+.sp-connect-btn-ms {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #2f2f2f;
+  border: 1px solid #4b5563;
+}
+.sp-connect-btn-ms:hover { background: #404040; }
+.sp-connect-warning,
+.sp-connect-error {
+  font-size: 10px;
+  margin: 0;
+  text-align: right;
+  max-width: 300px;
+  line-height: 1.35;
+}
+.sp-connect-warning { color: #fbbf24; }
+.sp-connect-error { color: #f87171; }
 
 .crg-usage-bar {
   display: flex;

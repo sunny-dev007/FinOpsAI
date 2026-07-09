@@ -41,9 +41,23 @@ fi
 export PATH="$AZ_CLI_DIR/bin:$PATH"
 
 PORT="${PORT:-8000}"
+PYTHON_BIN="python"
+if [[ -x "$APP_ROOT/antenv/bin/python" ]]; then
+  PYTHON_BIN="$APP_ROOT/antenv/bin/python"
+elif [[ -x "/home/site/wwwroot/antenv/bin/python" ]]; then
+  PYTHON_BIN="/home/site/wwwroot/antenv/bin/python"
+fi
+
+if ! "$PYTHON_BIN" -c "import uvicorn" 2>/dev/null; then
+  echo "[startup] Installing Python dependencies (first boot, ~3-5 min)..."
+  "$PYTHON_BIN" -m pip install --upgrade pip >/dev/null 2>&1 || true
+  "$PYTHON_BIN" -m pip install -r "$APP_ROOT/requirements.txt"
+fi
+
 echo "[startup] App root: $APP_ROOT"
+echo "[startup] Python: $PYTHON_BIN"
 echo "[startup] Starting uvicorn on 0.0.0.0:$PORT ..."
-exec python -m uvicorn web.app:app \
+exec "$PYTHON_BIN" -m uvicorn web.app:app \
   --host 0.0.0.0 \
   --port "$PORT" \
   --log-level info \

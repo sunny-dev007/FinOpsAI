@@ -46,6 +46,7 @@ from web.browser_session import (
     empty_auth,
     empty_cli_login,
     empty_scan,
+    empty_sharepoint_auth,
     get_browser_session,
     resolve_session_id,
     session_store,
@@ -87,6 +88,10 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 from web.routes.chat import router as finops_chat_router  # noqa: E402
 
 app.include_router(finops_chat_router)
+
+from web.routes.sharepoint import router as sharepoint_router  # noqa: E402
+
+app.include_router(sharepoint_router)
 
 # ── Enterprise Agentic AI Layer (Phase 1+, default-OFF via feature flags) ─────
 # Importing the router has NO side effects beyond declaring routes; the heavy
@@ -214,7 +219,12 @@ async def page_dashboard(request: Request):
     except Exception as e:
         summary = {"error": str(e)}
     return _tr(request, "dashboard.html",
-               {"auth": auth, "scan": _bs(request).scan, "summary": summary})
+               {
+                   "auth": auth,
+                   "scan": _bs(request).scan,
+                   "summary": summary,
+                   "sharepoint": get_settings().sharepoint_config_status,
+               })
 
 
 def _persist_session(bs) -> None:
@@ -571,6 +581,7 @@ async def api_logout(request: Request):
 
     auth.update(empty_auth())
     bs.cli_login.update(empty_cli_login())
+    bs.sharepoint_auth.update(empty_sharepoint_auth())
     _reset_scan(bs.scan)
 
     try:
@@ -883,20 +894,27 @@ async def _run_scan_background(
                         "steps": steps,
                         "subscriptions": sub_ids,
                         "sub_names": list(sub_name_map.values()) if sub_name_map else sub_ids,
+                        "tenant_id": scan.get("tenant_id"),
                     },
+                    defer_agentic_ingest=True,
                 )
                 scan["results"]["ai_export"] = export
+                scan["steps_done"].append("ai_export")
                 sig = export.get("signals_summary", {})
                 blob = export.get("blob_storage", {})
                 blob_msg = ""
                 if blob.get("uploaded"):
                     blob_msg = f" | archived to blob:{blob.get('container')}/{blob.get('blob_prefix')}"
+                ingest = export.get("agentic_ingestion") or {}
+                ingest_msg = ""
+                if ingest.get("status") == "scheduled":
+                    ingest_msg = " | Qdrant ingest running in background"
                 _push_log(
                     scan,
                     f"✓ AI export complete — {len(export.get('files_written', []))} files written  "
                     f"({sig.get('underutilised_compute', 0)} underutilised compute, "
                     f"{sig.get('idle_web_apps', 0)} idle apps, "
-                    f"{sig.get('top_cost_drivers', 0)} top cost drivers){blob_msg}",
+                    f"{sig.get('top_cost_drivers', 0)} top cost drivers){blob_msg}{ingest_msg}",
                 )
             except Exception as e:
                 _push_log(scan, f"⚠ AI export skipped (non-fatal): {e}", "warning")

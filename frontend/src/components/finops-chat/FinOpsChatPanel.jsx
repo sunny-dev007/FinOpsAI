@@ -13,7 +13,7 @@ import {
 } from "./parseSegments.js";
 import { suggestFollowupQuestions, stripStaticFollowupBoilerplate } from "./followupQuestions.js";
 import { loadChatSession, saveChatSession, clearChatSession } from "./chatStorage.js";
-import { exportChatResponse, exportChatConversation, triggerDownload } from "./chatExport.js";
+import { exportChatResponse, exportChatConversation, triggerDownload, uploadToSharePoint } from "./chatExport.js";
 import "./FinOpsChatPanel.css";
 
 const CHART_COLORS = ["#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b", "#ef4444", "#06b6d4"];
@@ -168,7 +168,7 @@ function buildConversationTurns(allMessages) {
   return turns;
 }
 
-function ConversationExportBar({ turnCount, onExport, exporting, exportNotice, sessionUsage }) {
+function ConversationExportBar({ turnCount, onExport, onSharePointExport, exporting, exportNotice, sessionUsage, sharepointEnabled }) {
   if (turnCount < 1) return null;
   const hasUsage = sessionUsage && sessionUsage.total_tokens > 0;
   return (
@@ -196,6 +196,28 @@ function ConversationExportBar({ turnCount, onExport, exporting, exportNotice, s
           >
             {exporting === "pptx" ? "PPTX…" : "PPTX"}
           </button>
+          {sharepointEnabled && onSharePointExport && (
+            <>
+              <button
+                type="button"
+                className="crg-export-btn crg-export-btn-sp crg-export-btn-sm"
+                onClick={() => onSharePointExport("pdf")}
+                disabled={Boolean(exporting)}
+                title="Upload entire chat as PDF to SharePoint"
+              >
+                {exporting === "sp-pdf" ? "SP…" : "↑ PDF"}
+              </button>
+              <button
+                type="button"
+                className="crg-export-btn crg-export-btn-sp crg-export-btn-sm"
+                onClick={() => onSharePointExport("pptx")}
+                disabled={Boolean(exporting)}
+                title="Upload entire chat as PowerPoint to SharePoint"
+              >
+                {exporting === "sp-pptx" ? "SP…" : "↑ PPTX"}
+              </button>
+            </>
+          )}
         </div>
         {exportNotice && (
           <span className="crg-export-bar-notice" title={exportNotice}>
@@ -588,7 +610,7 @@ function KpiRow({ kpis }) {
   );
 }
 
-function MessageActions({ msg, onEdit, onExport, exportingFormat }) {
+function MessageActions({ msg, onEdit, onExport, onSharePointExport, exportingFormat, sharepointEnabled }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = async () => {
     try {
@@ -613,13 +635,25 @@ function MessageActions({ msg, onEdit, onExport, exportingFormat }) {
             onClick={() => onExport(msg, "pptx")}>
             {exportingFormat === "pptx" ? "PPTX…" : "PPTX"}
           </button>
+          {sharepointEnabled && onSharePointExport && (
+            <>
+              <button type="button" className="crg-action-btn crg-action-btn-sp" disabled={exportingFormat}
+                onClick={() => onSharePointExport(msg, "pdf")}>
+                {exportingFormat === "sp-pdf" ? "SP…" : "↑ PDF"}
+              </button>
+              <button type="button" className="crg-action-btn crg-action-btn-sp" disabled={exportingFormat}
+                onClick={() => onSharePointExport(msg, "pptx")}>
+                {exportingFormat === "sp-pptx" ? "SP…" : "↑ PPTX"}
+              </button>
+            </>
+          )}
         </>
       )}
     </div>
   );
 }
 
-function MessageBubble({ msg, onEditMessage, onExportMessage, exportingFormat, streaming, allMessages, onRunAction, actionRunning, onUseFollowUp }) {
+function MessageBubble({ msg, onEditMessage, onExportMessage, onSharePointExportMessage, exportingFormat, sharepointEnabled, streaming, allMessages, onRunAction, actionRunning, onUseFollowUp }) {
   if (msg.hidden) return null;
 
   if (msg.role === "user") {
@@ -679,7 +713,9 @@ function MessageBubble({ msg, onEditMessage, onExportMessage, exportingFormat, s
               msg={msg}
               onEdit={onEditMessage}
               onExport={onExportMessage ? (m, fmt) => onExportMessage(m, fmt, allMessages) : null}
+              onSharePointExport={onSharePointExportMessage ? (m, fmt) => onSharePointExportMessage(m, fmt, allMessages) : null}
               exportingFormat={exportingFormat}
+              sharepointEnabled={sharepointEnabled}
             />
           )}
           {!streaming && <UsageBadge usage={msg.usage} />}
@@ -717,6 +753,7 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
   const [actionRunning, setActionRunning] = useState(null);
   const [exportingFormat, setExportingFormat] = useState(null);
   const [exportNotice, setExportNotice] = useState(null);
+  const [sharepointEnabled, setSharepointEnabled] = useState(false);
   const [sessionUsageList, setSessionUsageList] = useState([]);
   const [contextReady, setContextReady] = useState(
     () => messages.some((m) => m.id === "scan-context")
@@ -755,6 +792,13 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
         setAgenticChat(false);
         setRecommendationsEnabled(false);
       });
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/sharepoint/config", { credentials: "same-origin" })
+      .then((r) => r.json())
+      .then((data) => setSharepointEnabled(Boolean(data?.enabled)))
+      .catch(() => setSharepointEnabled(false));
   }, []);
 
   useEffect(() => {
@@ -959,6 +1003,25 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
     }
   }, [models, modelId]);
 
+  const runSharePointExport = useCallback(async (format, exportFn, exportArgs) => {
+    const spKey = `sp-${format}`;
+    setExportingFormat(spKey);
+    setExportNotice(null);
+    setError(null);
+    try {
+      const result = await exportFn(exportArgs);
+      const upload = await uploadToSharePoint(result.filename);
+      const link = upload.web_url ? ` · ${upload.web_url}` : "";
+      setExportNotice(`Uploaded to SharePoint: ${upload.sharepoint_path}${link}`);
+      return upload;
+    } catch (e) {
+      setError(e.message || "SharePoint upload failed");
+      throw e;
+    } finally {
+      setExportingFormat(null);
+    }
+  }, []);
+
   const handleExportMessage = useCallback(async (assistantMsg, format, allMsgs) => {
     const userPrompt = findUserPromptForAssistant(allMsgs, assistantMsg.id);
     const segments = getMessageSegments(assistantMsg);
@@ -969,6 +1032,18 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
       provider: assistantMsg.provider || provider,
     });
   }, [runExport, provider]);
+
+  const handleSharePointExportMessage = useCallback(async (assistantMsg, format, allMsgs) => {
+    const userPrompt = findUserPromptForAssistant(allMsgs, assistantMsg.id);
+    const segments = getMessageSegments(assistantMsg);
+    await runSharePointExport(format, exportChatResponse, {
+      format,
+      userPrompt,
+      segments,
+      rawText: assistantMsg.rawText,
+      provider: assistantMsg.provider || provider,
+    });
+  }, [runSharePointExport, provider]);
 
   const handleClearConversation = useCallback(() => {
     if (streaming) return;
@@ -1005,6 +1080,15 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
       setExportingFormat(null);
     }
   }, [conversationTurns, provider]);
+
+  const handleConversationSharePointExport = useCallback(async (format) => {
+    if (!conversationTurns.length) return;
+    await runSharePointExport(format, exportChatConversation, {
+      format,
+      turns: conversationTurns,
+      provider,
+    });
+  }, [conversationTurns, provider, runSharePointExport]);
 
   const sendMessage = useCallback(async (text) => {
     const trimmed = (text || "").trim();
@@ -1284,7 +1368,9 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
               allMessages={messages}
               onEditMessage={handleEditMessage}
               onExportMessage={handleExportMessage}
+              onSharePointExportMessage={sharepointEnabled ? handleSharePointExportMessage : null}
               exportingFormat={exportingFormat}
+              sharepointEnabled={sharepointEnabled}
               onRunAction={runAction}
               actionRunning={actionRunning}
               onUseFollowUp={handleUseFollowUp}
@@ -1336,9 +1422,11 @@ export default function FinOpsChatPanel({ scanData: scanDataProp }) {
         <ConversationExportBar
           turnCount={conversationTurns.length}
           onExport={handleConversationExport}
+          onSharePointExport={sharepointEnabled ? handleConversationSharePointExport : null}
           exporting={exportingFormat}
           exportNotice={exportNotice}
           sessionUsage={sessionUsage}
+          sharepointEnabled={sharepointEnabled}
         />
 
         <div className="crg-input-area">

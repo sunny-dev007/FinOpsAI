@@ -39,7 +39,11 @@ class Settings(BaseSettings):
         description="Schema for scan tables; isolates app data from dbo on shared databases",
     )
     sql_user: str = Field(default="scanneradmin")
-    sql_password: str = Field(...)
+    sql_password: str = Field(default="", description="SQL login password; omit when using managed identity")
+    sql_use_managed_identity: bool = Field(
+        default=False,
+        description="Authenticate to Azure SQL with the App Service managed identity (AAD-only servers)",
+    )
     sql_driver: str = Field(default="", description="ODBC driver name; auto-detected if blank")
     sql_pool_size: int = Field(default=10)
     sql_max_overflow: int = Field(default=20)
@@ -99,11 +103,21 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        user = quote_plus(self.sql_user)
-        password = quote_plus(self.sql_password)
         host = self.sql_server
         if self.sql_port and self.sql_port != 1433:
             host = f"{host}:{self.sql_port}"
+        if self.sql_use_managed_identity:
+            odbc = (
+                f"DRIVER={{{self.resolved_sql_driver}}};"
+                f"SERVER={host};"
+                f"DATABASE={self.sql_database};"
+                "Encrypt=yes;"
+                "TrustServerCertificate=no;"
+                "Authentication=ActiveDirectoryMsi;"
+            )
+            return f"mssql+aioodbc:///?odbc_connect={quote_plus(odbc)}"
+        user = quote_plus(self.sql_user)
+        password = quote_plus(self.sql_password)
         return (
             f"mssql+aioodbc://{user}:{password}@{host}/{self.sql_database}"
             f"?{self._odbc_query}"
@@ -111,11 +125,21 @@ class Settings(BaseSettings):
 
     @property
     def database_url_sync(self) -> str:
-        user = quote_plus(self.sql_user)
-        password = quote_plus(self.sql_password)
         host = self.sql_server
         if self.sql_port and self.sql_port != 1433:
             host = f"{host}:{self.sql_port}"
+        if self.sql_use_managed_identity:
+            odbc = (
+                f"DRIVER={{{self.resolved_sql_driver}}};"
+                f"SERVER={host};"
+                f"DATABASE={self.sql_database};"
+                "Encrypt=yes;"
+                "TrustServerCertificate=no;"
+                "Authentication=ActiveDirectoryMsi;"
+            )
+            return f"mssql+pyodbc:///?odbc_connect={quote_plus(odbc)}"
+        user = quote_plus(self.sql_user)
+        password = quote_plus(self.sql_password)
         return (
             f"mssql+pyodbc://{user}:{password}@{host}/{self.sql_database}"
             f"?{self._odbc_query}"
@@ -233,6 +257,89 @@ class Settings(BaseSettings):
             and self.ai_search_api_key
             and self.ai_search_index.strip()
         )
+
+    # ── SharePoint (FinOps report upload via Microsoft Graph) ───────────────────
+    sharepoint_enabled: bool = Field(
+        default=False,
+        description="Enable MSAL + SharePoint upload for PDF/PPTX exports",
+    )
+    sharepoint_azure_client_id: str = Field(
+        default="",
+        description="App registration client ID for SharePoint MSAL (falls back to AZURE_CLIENT_ID)",
+    )
+    sharepoint_azure_tenant_id: str = Field(
+        default="",
+        description="Tenant ID for SharePoint MSAL login (falls back to AZURE_TENANT_ID)",
+    )
+    sharepoint_msal_redirect_uri: str = Field(
+        default="http://localhost:3000",
+        description=(
+            "SPA redirect URI registered in Azure AD — must match exactly "
+            "(e.g. http://localhost:3000)"
+        ),
+    )
+    sharepoint_site_url: str = Field(
+        default="",
+        description="SharePoint site URL, e.g. https://contoso.sharepoint.com/sites/FinOps",
+    )
+    sharepoint_folder_path: str = Field(
+        default="FinOps Reports",
+        description="Folder under the site default library (Shared Documents); omit library name",
+    )
+    sharepoint_group_object_id: str = Field(
+        default="",
+        description="Azure AD group object ID — user must be a member to upload",
+    )
+    sharepoint_require_group_membership: bool = Field(
+        default=True,
+        description="When true, block upload if user is not in sharepoint_group_object_id",
+    )
+    sharepoint_group_check_strict: bool = Field(
+        default=False,
+        description="When false, allow upload if group membership cannot be verified",
+    )
+
+    @property
+    def sharepoint_msal_client_id(self) -> str:
+        return (self.sharepoint_azure_client_id or self.azure_client_id or "").strip()
+
+    @property
+    def sharepoint_msal_tenant_id(self) -> str:
+        return (self.sharepoint_azure_tenant_id or self.azure_tenant_id or "").strip()
+
+    @property
+    def sharepoint_config_status(self) -> dict[str, str]:
+        """Why SharePoint UI is hidden — safe to expose in API (no secrets)."""
+        if not self.sharepoint_enabled:
+            return {"state": "disabled", "message": "Set SHAREPOINT_ENABLED=true in .env"}
+        if not self.sharepoint_msal_client_id:
+            return {
+                "state": "missing_client",
+                "message": "Set SHAREPOINT_AZURE_CLIENT_ID (app registration for MSAL)",
+            }
+        if not self.sharepoint_msal_tenant_id:
+            return {
+                "state": "missing_tenant",
+                "message": "Set SHAREPOINT_AZURE_TENANT_ID (Ascendion directory tenant)",
+            }
+        if not self.sharepoint_site_url.strip():
+            return {"state": "missing_site", "message": "Set SHAREPOINT_SITE_URL"}
+        return {"state": "ready", "message": ""}
+
+    @property
+    def sharepoint_configured(self) -> bool:
+        return self.sharepoint_config_status["state"] == "ready"
+
+    @property
+    def sharepoint_graph_scopes(self) -> list[str]:
+        scopes = [
+            "User.Read",
+            "Sites.ReadWrite.All",
+            "Files.ReadWrite.All",
+        ]
+        if self.sharepoint_group_object_id:
+            scopes.append("GroupMember.Read.All")
+        return scopes
 
     # ── Agentic AI Layer (Phase 1-5 feature flags — ALL DEFAULT OFF) ──────────
     # Master switch — when False, every /api/agentic/* endpoint short-circuits.

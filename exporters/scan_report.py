@@ -625,9 +625,86 @@ def _build_markdown(
 
 # ── main entry point ───────────────────────────────────────────────────────────
 
+def _schedule_agentic_ingest(scan_id: str, tenant_id: str | None) -> dict[str, Any]:
+    """
+    Run Qdrant ingest (+ optional knowledge build) without blocking scan completion.
+
+    The web scan page should show "complete" as soon as export files and blob
+    archive are done; vector indexing can continue in the background.
+    """
+    import asyncio
+
+    from agentic.config import auto_ingest_enabled, is_agentic_enabled, qdrant_status
+
+    if not (is_agentic_enabled() and auto_ingest_enabled() and qdrant_status().configured):
+        return {}
+
+    async def _run() -> None:
+        try:
+            from agentic.ingestion.pipeline import run_ingestion
+
+            ingest_result = await run_ingestion(
+                scan_id=scan_id,
+                tenant_id=tenant_id,
+                replace_scan=True,
+            )
+            log.info(
+                "scan_report.agentic_ingest_done",
+                scan_id=ingest_result.scan_id,
+                chunks=ingest_result.chunks_total,
+                upserted=ingest_result.qdrant_upserted,
+                error=ingest_result.error,
+            )
+        except Exception as agentic_exc:
+            log.warning("scan_report.agentic_ingest_failed", error=str(agentic_exc)[:300])
+
+    try:
+        asyncio.get_running_loop().create_task(_run())
+        return {"status": "scheduled", "scan_id": scan_id}
+    except RuntimeError:
+        return {}
+
+
+async def _run_agentic_ingest_inline(
+    scan_id: str, tenant_id: str | None
+) -> dict[str, Any]:
+    """Blocking ingest for CLI — same pipeline, awaited to completion."""
+    from agentic.config import auto_ingest_enabled, is_agentic_enabled, qdrant_status
+
+    if not (is_agentic_enabled() and auto_ingest_enabled() and qdrant_status().configured):
+        return {}
+    try:
+        from agentic.ingestion.pipeline import run_ingestion
+
+        ingest_result = await run_ingestion(
+            scan_id=scan_id,
+            tenant_id=tenant_id,
+            replace_scan=True,
+        )
+        log.info(
+            "scan_report.agentic_ingest_done",
+            scan_id=ingest_result.scan_id,
+            chunks=ingest_result.chunks_total,
+            upserted=ingest_result.qdrant_upserted,
+            error=ingest_result.error,
+        )
+        return {
+            "scan_id": ingest_result.scan_id,
+            "chunks_total": ingest_result.chunks_total,
+            "qdrant_upserted": ingest_result.qdrant_upserted,
+            "elapsed_seconds": ingest_result.elapsed_seconds,
+            "error": ingest_result.error,
+        }
+    except Exception as agentic_exc:
+        log.warning("scan_report.agentic_ingest_failed", error=str(agentic_exc)[:300])
+        return {"error": str(agentic_exc)[:300]}
+
+
 async def generate_scan_report(
     subscription_ids: list[str],
     scan_meta: dict | None = None,
+    *,
+    defer_agentic_ingest: bool = False,
 ) -> dict:
     """
     Query the database, compute optimisation signals, and write AI-ready files.
@@ -829,35 +906,14 @@ async def generate_scan_report(
     log.info("scan_report.complete", files=len(files_written), **signals_summary)
 
     # ── Agentic Phase 2 auto-ingest (opt-in, fully isolated, never raises) ────
-    # When AGENTIC_AUTO_INGEST_AFTER_SCAN=true, push the freshly-generated
-    # Markdown + JSON exports into Qdrant for semantic retrieval. Any failure
-    # is logged but never propagated — the scan itself must remain authoritative.
-    try:
-        from agentic.config import is_agentic_enabled, auto_ingest_enabled, qdrant_status
-        if is_agentic_enabled() and auto_ingest_enabled() and qdrant_status().configured:
-            from agentic.ingestion.pipeline import run_ingestion
-            ingest_result = await run_ingestion(
-                scan_id=stamp,
-                tenant_id=(meta or {}).get("tenant_id"),
-                replace_scan=True,
-            )
-            results["agentic_ingestion"] = {
-                "scan_id":           ingest_result.scan_id,
-                "chunks_total":      ingest_result.chunks_total,
-                "qdrant_upserted":   ingest_result.qdrant_upserted,
-                "elapsed_seconds":   ingest_result.elapsed_seconds,
-                "error":             ingest_result.error,
-            }
-            log.info(
-                "scan_report.agentic_ingest_done",
-                scan_id=ingest_result.scan_id,
-                chunks=ingest_result.chunks_total,
-                upserted=ingest_result.qdrant_upserted,
-                error=ingest_result.error,
-            )
-    except Exception as agentic_exc:
-        # Never let agentic failures break the scan
-        log.warning("scan_report.agentic_ingest_failed", error=str(agentic_exc)[:300])
-        results["agentic_ingestion"] = {"error": str(agentic_exc)[:300]}
+    tenant_id = (meta or {}).get("tenant_id")
+    if defer_agentic_ingest:
+        scheduled = _schedule_agentic_ingest(stamp, tenant_id)
+        if scheduled:
+            results["agentic_ingestion"] = scheduled
+    else:
+        inline = await _run_agentic_ingest_inline(stamp, tenant_id)
+        if inline:
+            results["agentic_ingestion"] = inline
 
     return results

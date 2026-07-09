@@ -1,5 +1,6 @@
 .env
 deploy/config.env
+deploy/config.client.env
 deploy/app-deploy.zip
 .venv/
 __pycache__/
@@ -14,4 +15,5 @@ response-dir/
 .understand-anything/intermediate/
 .understand-anything/.trash-*
 .understand-anything/tmp/
+.data/
 frontend/node_modules/
